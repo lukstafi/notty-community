@@ -739,7 +739,15 @@ module Unescape = struct
 
     | C0 '\x1b'        -> key `Escape []
     | C0 ('\b'|'\x7f') -> key `Backspace []
-    | C0 '\n'          -> key `Enter []
+    (* A Windows console in raw mode delivers CR ('\r') for the Enter key.
+       Unix terminals deliver CR too, but the tty driver turns it into LF
+       ('\n') on input (ICRNL), which Notty_unix leaves enabled.
+       '\r' is accepted on every platform instead of testing Sys.os_type.
+       Possible false positive on Unix: when the input does not go through
+       ICRNL (tty in full raw mode, bytes read from a socket or a file),
+       Ctrl-M, which is the same byte, now decodes as `Enter and no longer
+       as (`ASCII 'M', [`Ctrl]). *)
+    | C0 ('\n'|'\r')   -> key `Enter []
     | C0 '\t'          -> key `Tab []
 
     | C0 x -> key (`ASCII Char.(code x + 0x40 |> unsafe_chr)) [`Ctrl]
